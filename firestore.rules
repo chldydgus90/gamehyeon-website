@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      // 아래 UID를 Firebase Authentication에서 확인한 실제 관리자 UID로 교체하세요.
+      return request.auth != null && request.auth.uid == "REPLACE_WITH_ADMIN_UID";
+    }
+    match /site/public {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

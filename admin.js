@@ -1,0 +1,14 @@
+import { auth, provider, db, configured } from "./firebase-config.js";
+import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const $=id=>document.getElementById(id);let currentData={name:"GAMEHYEON",tagline:"게임과 일상을 연결하는 공간",description:"안녕하세요! GAMEHYEON입니다.",links:[]};
+const ref=doc(db,"site","public");
+function notice(msg,error=false){$("notice").textContent=msg;$("notice").classList.toggle("error",error);}
+function renderLinks(){const box=$("adminLinks");box.replaceChildren();currentData.links.forEach((link,i)=>{const row=document.createElement("div");row.className="admin-link-row";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=link.title;const url=document.createElement("small");url.textContent=link.url;info.append(title,url);const del=document.createElement("button");del.className="delete-button";del.textContent="삭제";del.onclick=async()=>{currentData.links.splice(i,1);await saveAll("링크를 삭제했습니다.");};row.append(info,del);box.append(row);});if(!currentData.links.length){const p=document.createElement("p");p.className="empty-state";p.textContent="등록된 링크가 없습니다.";box.append(p);}}
+async function load(){const s=await getDoc(ref);if(s.exists())currentData={...currentData,...s.data()};$("nameInput").value=currentData.name||"";$("taglineInput").value=currentData.tagline||"";$("descriptionInput").value=currentData.description||"";renderLinks();}
+async function saveAll(msg){try{await setDoc(ref,currentData);notice(msg);}catch(e){notice("저장 실패: "+e.message,true);}}
+$("loginButton").onclick=async()=>{if(!configured){notice("먼저 firebase-config.js에 Firebase 설정을 입력하세요.",true);return;}try{await signInWithPopup(auth,provider);}catch(e){notice(e.message,true);}};
+$("logoutButton").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async user=>{if(!user){$("loginPanel").hidden=false;$("editorPanel").hidden=true;return;} $("userEmail").textContent=user.email||user.uid;$("loginPanel").hidden=true;$("editorPanel").hidden=false;try{await load();}catch(e){notice("데이터를 불러오지 못했습니다. Firestore 규칙을 확인하세요.",true);}});
+$("profileForm").onsubmit=async e=>{e.preventDefault();currentData.name=$("nameInput").value.trim();currentData.tagline=$("taglineInput").value.trim();currentData.description=$("descriptionInput").value.trim();await saveAll("소개글을 저장했습니다.");};
+$("linkForm").onsubmit=async e=>{e.preventDefault();const title=$("linkTitle").value.trim(),url=$("linkUrl").value.trim();try{const parsed=new URL(url);if(!["https:","http:"].includes(parsed.protocol))throw new Error();}catch{notice("올바른 http 또는 https 주소를 입력하세요.",true);return;}currentData.links.push({title,url});$("linkTitle").value="";$("linkUrl").value="";await saveAll("링크를 추가했습니다.");renderLinks();};
